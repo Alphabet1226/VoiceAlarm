@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 专属浪漫莓果玫瑰色系 (深色基线) -->
+    <color name="bg_light">#140D13</color>
+    <color name="surface_light">#1E141D</color>
+    <color name="surface_container_light">#2A1C28</color>
+    <color name="primary_light">#F472B6</color>
+    <color name="primary_variant">#EC4899</color>
+    <color name="primary_container_light">#4C1D3D</color>
+    <color name="on_primary_container_light">#FBCFE8</color>
+
+    <color name="text_main_light">#FDF2F8</color>
+    <color name="text_sub_light">#C4A7B8</color>
+    <color name="text_tertiary_light">#8E7082</color>
+    <color name="divider_light">#3D2838</color>
+
+    <color name="accent_danger">#FB7185</color>
+    <color name="accent_danger_container">#4C1D24</color>
+    <color name="accent_success">#34D399</color>
+    <color name="accent_orange">#FBBF24</color>
+    <color name="accent_orange_container">#451A03</color>
+
+    <color name="ripple_light">#26FFFFFF</color>
+    <color name="ripple_primary">#33F472B6</color>
+</resources>

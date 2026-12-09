@@ -1,9 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- 统一去除 Button 原生脏阴影与毛边的现代按钮样式 -->
+    <style name="CleanModernButton" parent="@android:style/Widget.Material.Button">
+        <item name="android:stateListAnimator">@null</item>
+        <item name="android:elevation">0dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:insetLeft">0dp</item>
+        <item name="android:insetRight">0dp</item>
+    </style>
+
     <!-- 默认应用主题 (浅色) -->
     <style name="AppTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/bg_light</item>
         <item name="android:colorPrimary">@color/primary_light</item>
+        <item name="android:buttonStyle">@style/CleanModernButton</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowLightStatusBar">true</item>
@@ -12,7 +23,8 @@
 
     <!-- 闹钟全屏响铃主题 (深邃沉浸) -->
     <style name="AppTheme.FullScreen" parent="AppTheme">
-        <item name="android:windowBackground">#0A0E17</item>
+        <item name="android:windowBackground">#050810</item>
+        <item name="android:buttonStyle">@style/CleanModernButton</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowLightStatusBar">false</item>
@@ -25,6 +37,7 @@
     <!-- 现代化圆角弹窗主题 -->
     <style name="AppTheme.Dialog" parent="@android:style/Theme.Material.Light.Dialog">
         <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:buttonStyle">@style/CleanModernButton</item>
         <item name="android:windowIsFloating">true</item>
         <item name="android:windowContentOverlay">@null</item>
         <item name="android:windowNoTitle">true</item>

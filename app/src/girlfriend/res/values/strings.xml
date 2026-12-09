@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">小葡萄语音闹钟</string>
+    <string name="channel_name">小葡萄专属闹钟播报</string>
+    <string name="channel_desc">用于小葡萄闹钟响起时的全屏唤醒、音乐渐强与甜言语音报时</string>
+</resources>

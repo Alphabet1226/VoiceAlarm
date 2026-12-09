@@ -13,6 +13,13 @@ public class AlarmItem {
     public boolean enabled;
     public String label;
     public int repeatDays; // 位掩码: 1=周日, 2=周一, 4=周二, 8=周三, 16=周四, 32=周五, 64=周六 (0表示仅一次)
+    public boolean useCustomSnooze;
+    public SnoozePolicy customSnoozePolicy;
+    public boolean isSnoozeInstance;
+    public int snoozeCountUsed;
+    public long snoozeDeadlineMillis;
+    public int snoozeOrigHour = -1;
+    public int snoozeOrigMinute = -1;
 
     public AlarmItem() {
         this.id = System.currentTimeMillis();
@@ -37,6 +44,10 @@ public class AlarmItem {
     }
 
     public String getPeriodLabel() {
+        return getPeriodLabel(hour);
+    }
+
+    public static String getPeriodLabel(int hour) {
         if (hour >= 0 && hour < 6) {
             return "凌晨";
         } else if (hour < 9) {
@@ -52,9 +63,35 @@ public class AlarmItem {
         }
     }
 
+    /**
+     * 计算当前时间之后指定分钟数的目标时刻（限制在 1 ~ 1439 分钟即 24 小时内）
+     */
+    public static Calendar computeTargetAfterMinutes(int minutes) {
+        int clamped = Math.max(1, Math.min(1439, minutes));
+        Calendar target = Calendar.getInstance();
+        target.add(Calendar.MINUTE, clamped);
+        target.set(Calendar.SECOND, 0);
+        target.set(Calendar.MILLISECOND, 0);
+        return target;
+    }
+
+    /**
+     * 创建一个指定分钟数之后响铃的单次闹钟
+     */
+    public static AlarmItem createAfterMinutes(int minutes, String label) {
+        Calendar target = computeTargetAfterMinutes(minutes);
+        AlarmItem item = new AlarmItem();
+        item.hour = target.get(Calendar.HOUR_OF_DAY);
+        item.minute = target.get(Calendar.MINUTE);
+        item.enabled = true;
+        item.repeatDays = 0;
+        item.label = (label != null) ? label : "";
+        return item;
+    }
+
     public String getRepeatDescription() {
         if (repeatDays == 0) {
-            return "仅响一次";
+            return "单次";
         }
         if (repeatDays == 127) { // 1+2+4+8+16+32+64
             return "每天";
@@ -135,8 +172,12 @@ public class AlarmItem {
         if (diff <= 0) {
             return "即将响铃";
         }
+        if (diff < 60_000L) {
+            return "不到 1 分钟后响铃";
+        }
 
-        long totalMinutes = diff / (1000 * 60);
+        // 按分钟向上取整，避免整分闹钟因当前秒数非零而被截断少算 1 分钟
+        long totalMinutes = (diff + 59_999L) / 60_000L;
         long hours = totalMinutes / 60;
         long minutes = totalMinutes % 60;
 
@@ -150,6 +191,9 @@ public class AlarmItem {
         } else {
             long days = hours / 24;
             long remHours = hours % 24;
+            if (remHours == 0) {
+                return days + " 天后响铃";
+            }
             return days + " 天 " + remHours + " 小时后响铃";
         }
     }
@@ -163,6 +207,17 @@ public class AlarmItem {
             obj.put("enabled", enabled);
             obj.put("label", label);
             obj.put("repeatDays", repeatDays);
+            obj.put("useCustomSnooze", useCustomSnooze);
+            if (customSnoozePolicy != null) {
+                obj.put("customSnoozePolicy", customSnoozePolicy.toJson());
+            }
+            if (isSnoozeInstance) {
+                obj.put("isSnoozeInstance", true);
+                obj.put("snoozeCountUsed", snoozeCountUsed);
+                obj.put("snoozeDeadlineMillis", snoozeDeadlineMillis);
+                obj.put("snoozeOrigHour", snoozeOrigHour);
+                obj.put("snoozeOrigMinute", snoozeOrigMinute);
+            }
         } catch (JSONException ignored) {
         }
         return obj;
@@ -177,6 +232,28 @@ public class AlarmItem {
         item.enabled = obj.optBoolean("enabled", true);
         item.label = obj.optString("label", "");
         item.repeatDays = obj.optInt("repeatDays", 0);
+        item.useCustomSnooze = obj.optBoolean("useCustomSnooze", false);
+        JSONObject policyObj = obj.optJSONObject("customSnoozePolicy");
+        if (policyObj != null) {
+            item.customSnoozePolicy = SnoozePolicy.fromJson(policyObj);
+        }
+        item.isSnoozeInstance = obj.optBoolean("isSnoozeInstance", false);
+        item.snoozeCountUsed = Math.max(0, obj.optInt("snoozeCountUsed", 0));
+        item.snoozeDeadlineMillis = Math.max(0L, obj.optLong("snoozeDeadlineMillis", 0L));
+        item.snoozeOrigHour = obj.optInt("snoozeOrigHour", -1);
+        item.snoozeOrigMinute = obj.optInt("snoozeOrigMinute", -1);
         return item;
+    }
+
+    public AlarmItem copy() {
+        AlarmItem clone = new AlarmItem(id, hour, minute, enabled, label, repeatDays);
+        clone.useCustomSnooze = this.useCustomSnooze;
+        clone.customSnoozePolicy = (this.customSnoozePolicy != null) ? this.customSnoozePolicy.copy() : null;
+        clone.isSnoozeInstance = this.isSnoozeInstance;
+        clone.snoozeCountUsed = this.snoozeCountUsed;
+        clone.snoozeDeadlineMillis = this.snoozeDeadlineMillis;
+        clone.snoozeOrigHour = this.snoozeOrigHour;
+        clone.snoozeOrigMinute = this.snoozeOrigMinute;
+        return clone;
     }
 }

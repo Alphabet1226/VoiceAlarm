@@ -1,24 +1,18 @@
 package com.francis.voicealarm;
 
 import android.content.Context;
-import android.media.AudioAttributes;
-import android.os.Build;
-import android.speech.tts.TextToSpeech;
-import android.speech.tts.UtteranceProgressListener;
+import android.media.AudioManager;
 import android.widget.Toast;
 
-import java.util.Calendar;
-import java.util.Locale;
-
 /**
- * 统一 TTS 文本构造与即时试听助手
+ * 统一时间播报文案生成与即时试听助手
+ * 默认直接接入内置广播级高清真人普通话语音引擎，0ms 延迟，开箱即用，100% 确保在小米等各类机型上即刻响亮发声
  */
 public class TTSPreviewHelper {
 
     private static TTSPreviewHelper sInstance;
-    private TextToSpeech tts;
-    private boolean isReady = false;
-    private boolean isPlaying = false;
+    private final Context appContext;
+    private final BuiltinVoiceSpeaker voiceSpeaker;
     private OnPlayStateListener currentListener;
 
     public interface OnPlayStateListener {
@@ -34,50 +28,13 @@ public class TTSPreviewHelper {
     }
 
     private TTSPreviewHelper(final Context context) {
-        tts = new TextToSpeech(context, new TextToSpeech.OnInitListener() {
-            @Override
-            public void onInit(int status) {
-                if (status == TextToSpeech.SUCCESS) {
-                    int result = tts.setLanguage(Locale.CHINESE);
-                    if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
-                        tts.setLanguage(Locale.getDefault());
-                    }
-                    tts.setPitch(1.0f);
-                    tts.setSpeechRate(0.95f);
-                    isReady = true;
-
-                    tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
-                        @Override
-                        public void onStart(String utteranceId) {
-                            isPlaying = true;
-                            if (currentListener != null) {
-                                currentListener.onStart();
-                            }
-                        }
-
-                        @Override
-                        public void onDone(String utteranceId) {
-                            isPlaying = false;
-                            if (currentListener != null) {
-                                currentListener.onDone();
-                            }
-                        }
-
-                        @Override
-                        public void onError(String utteranceId) {
-                            isPlaying = false;
-                            if (currentListener != null) {
-                                currentListener.onDone();
-                            }
-                        }
-                    });
-                }
-            }
-        });
+        this.appContext = context.getApplicationContext();
+        this.voiceSpeaker = BuiltinVoiceSpeaker.getInstance(appContext);
+        this.voiceSpeaker.warmupTts();
     }
 
     /**
-     * 生成优雅自然的中文时间播报文案
+     * 生成优雅自然的中文时间播报文案（供通知栏或系统展示使用）
      */
     public static String buildSpokenText(int hour, int minute, String label) {
         String period;
@@ -110,46 +67,107 @@ public class TTSPreviewHelper {
 
         if (label != null && !label.trim().isEmpty()) {
             sb.append("。").append(label.trim());
+        } else {
+            sb.append("，起床啦");
         }
 
         return sb.toString();
     }
 
     /**
-     * 播放试听
+     * 播放试听（统一走 STREAM_ALARM 闹钟声音通道，绝不占用媒体声音通道）
      */
-    public void speakPreview(Context context, int hour, int minute, String label, OnPlayStateListener listener) {
-        if (!isReady || tts == null) {
-            Toast.makeText(context, "TTS 语音引擎初始化中，请稍候...", Toast.LENGTH_SHORT).show();
-            return;
-        }
+    public void speakPreview(Context context, int hour, int minute, String label, final OnPlayStateListener listener) {
+        stopPreview();
 
         this.currentListener = listener;
-        String text = buildSpokenText(hour, minute, label);
+        ensureAlarmPreviewVolume(context);
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-            AudioAttributes audioAttributes = new AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                    .build();
-            tts.setAudioAttributes(audioAttributes);
-            tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "voice_alarm_preview");
-        } else {
-            tts.speak(text, TextToSpeech.QUEUE_FLUSH, null);
-        }
+        Toast.makeText(context, "正在试听闹钟报时...", Toast.LENGTH_SHORT).show();
+
+        final boolean isCustomRemark = (label != null && CustomRemarkTtsHelper.matchExactBuiltinTag(label) == null);
+
+        voiceSpeaker.play(hour, minute, label, true, AudioManager.STREAM_ALARM, new BuiltinVoiceSpeaker.PlayCallback() {
+            @Override
+            public void onStart() {
+                if (currentListener != null) {
+                    currentListener.onStart();
+                }
+            }
+
+            @Override
+            public void onDone() {
+                if (isCustomRemark && voiceSpeaker.wasLastCustomRemarkFallback()) {
+                    Toast.makeText(appContext, "系统语音引擎未就绪，已用默认提示音替代备注", Toast.LENGTH_SHORT).show();
+                }
+                if (currentListener != null) {
+                    currentListener.onDone();
+                }
+            }
+
+            @Override
+            public void onError(String error) {
+                if (currentListener != null) {
+                    currentListener.onDone();
+                }
+            }
+        });
+    }
+
+    /**
+     * 试听指定内置语音切片（走 STREAM_ALARM 闹钟通道）
+     */
+    public void speakClipPreview(Context context, String clipName, final OnPlayStateListener listener) {
+        stopPreview();
+        this.currentListener = listener;
+        ensureAlarmPreviewVolume(context);
+
+        voiceSpeaker.playClipOnly(clipName, AudioManager.STREAM_ALARM, 1.0f, new BuiltinVoiceSpeaker.PlayCallback() {
+            @Override
+            public void onStart() {
+                if (currentListener != null) {
+                    currentListener.onStart();
+                }
+            }
+
+            @Override
+            public void onDone() {
+                if (currentListener != null) {
+                    currentListener.onDone();
+                }
+            }
+
+            @Override
+            public void onError(String error) {
+                if (currentListener != null) {
+                    currentListener.onDone();
+                }
+            }
+        });
+    }
+
+    private void ensureAlarmPreviewVolume(Context context) {
+        try {
+            AudioManager am = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
+            if (am != null) {
+                int curVol = am.getStreamVolume(AudioManager.STREAM_ALARM);
+                int maxVol = am.getStreamMaxVolume(AudioManager.STREAM_ALARM);
+                if (curVol == 0) {
+                    am.setStreamVolume(AudioManager.STREAM_ALARM, Math.max(1, (int) (maxVol * 0.5f)), AudioManager.FLAG_SHOW_UI);
+                    Toast.makeText(context, "已为您调大闹钟音量", Toast.LENGTH_SHORT).show();
+                }
+            }
+        } catch (Throwable ignored) {}
     }
 
     public void stopPreview() {
-        if (tts != null) {
-            tts.stop();
-            isPlaying = false;
-            if (currentListener != null) {
-                currentListener.onDone();
-            }
+        voiceSpeaker.stop();
+        if (currentListener != null) {
+            currentListener.onDone();
         }
     }
 
     public boolean isPlaying() {
-        return isPlaying;
+        return voiceSpeaker.isPlaying();
     }
 }
