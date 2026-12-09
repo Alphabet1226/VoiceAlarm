@@ -22,6 +22,8 @@
   - 开启后每次间隔按整数向上取整折半（如 10 → 5 → 3 → 2 → 1），最低保底 1 分钟；配置弹窗底部实时预览完整延后序列与总跨度；
 - **临近截止自动截断**：
   - 当距离截止时刻不足一次完整延后间隔时，自动缩至截止时刻响最后一次，到达截止时刻后彻底禁止继续延后。
+- **共享签名与仓库安全加固**：
+  - 移除 Git 跟踪及历史中的 `voicealarm-release.jks`，将共享密钥迁至 `keystore/voicealarm-shared.jks` 并由 `keystore/keystore.properties` 读取（已纳入 `.gitignore`），`debug` 与 `release` 统一使用共享签名（缺失时回退默认 `debug`）。
 
 #### Changed (全链路运行时状态与锁屏防突破)
 - **策略快照与链式流转 (`AlarmScheduler` / `AlarmReceiver` / `AlarmService`)**：

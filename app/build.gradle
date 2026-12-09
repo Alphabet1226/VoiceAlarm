@@ -2,6 +2,14 @@ plugins {
     id 'com.android.application'
 }
 
+def sharedSigningPropsFile = rootProject.file('keystore/keystore.properties')
+def sharedSigningProps = new Properties()
+if (sharedSigningPropsFile.exists()) {
+    sharedSigningPropsFile.withInputStream { sharedSigningProps.load(it) }
+}
+def sharedStoreFileName = sharedSigningProps.getProperty('storeFile')
+def sharedStoreFile = sharedStoreFileName ? rootProject.file("keystore/${sharedStoreFileName}") : null
+
 layout.buildDirectory.set(file("build.nosync"))
 
 android {
@@ -37,25 +45,27 @@ android {
     }
 
     signingConfigs {
-        release {
-            if (file('../voicealarm-release.jks').exists()) {
-                storeFile file('../voicealarm-release.jks')
-                storePassword 'voicealarm123'
-                keyAlias 'voicealarm'
-                keyPassword 'voicealarm123'
-                v1SigningEnabled true
-                v2SigningEnabled true
+        if (sharedStoreFile != null && sharedStoreFile.exists()) {
+            shared {
+                storeFile sharedStoreFile
+                storePassword sharedSigningProps.getProperty('storePassword')
+                keyAlias sharedSigningProps.getProperty('keyAlias')
+                keyPassword sharedSigningProps.getProperty('keyPassword')
+                enableV1Signing true
+                enableV2Signing true
             }
         }
     }
+    def activeSigningConfig = signingConfigs.findByName('shared') ?: signingConfigs.debug
 
     buildTypes {
         debug {
             minifyEnabled false
+            signingConfig activeSigningConfig
         }
         release {
             minifyEnabled false
-            signingConfig signingConfigs.release
+            signingConfig activeSigningConfig
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }

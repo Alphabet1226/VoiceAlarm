@@ -10,3 +10,7 @@
 app/build/
 *.nosync
 *.nosync/
+keystore/
+*.jks
+*.keystore
+keystore.properties
