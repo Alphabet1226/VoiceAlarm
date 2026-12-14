@@ -524,9 +524,9 @@ public class AlarmAlertActivity extends Activity {
             AlarmScheduler.writeAlarmExtras(snoozeIntent, currentAlarmItem);
         } else {
             snoozeIntent.putExtra(AlarmScheduler.EXTRA_ALARM_ID, alarmId);
-        }
-        if (tvLabel != null && tvLabel.getText() != null) {
-            snoozeIntent.putExtra(AlarmScheduler.EXTRA_ALARM_LABEL, tvLabel.getText().toString());
+            // 沿用原始备注，绝不复用界面展示文案（界面可能已被「第 N 次 / 最后一次」收尾覆盖）
+            snoozeIntent.putExtra(AlarmScheduler.EXTRA_ALARM_LABEL,
+                    getIntent().getStringExtra(AlarmScheduler.EXTRA_ALARM_LABEL));
         }
         startService(snoozeIntent);
         finish();

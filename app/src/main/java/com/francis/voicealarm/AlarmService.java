@@ -219,6 +219,9 @@ public class AlarmService extends Service {
         wakeUpScreen();
         launchAlertActivityDirectly();
 
+        // 统一解析本次播报收尾：延后实例播报「第二次」「最后一次」，普通闹钟沿用用户备注
+        effectiveSpokenLabel = TTSPreviewHelper.resolveSpokenLabel(this, currentAlarmItem, System.currentTimeMillis());
+
         Intent fullScreenIntent = new Intent(this, AlarmAlertActivity.class);
         if (currentAlarmItem != null) {
             AlarmScheduler.writeAlarmExtras(fullScreenIntent, currentAlarmItem);
@@ -280,9 +283,7 @@ public class AlarmService extends Service {
             builder = new Notification.Builder(this);
         }
 
-        String notifyLabel = (alarmLabel != null && !alarmLabel.trim().isEmpty())
-                ? alarmLabel.trim()
-                : (GirlfriendPhrases.isGirlfriendEdition() ? GirlfriendPhrases.pickRandomEntry().text : "");
+        String notifyLabel = (effectiveSpokenLabel != null) ? effectiveSpokenLabel.trim() : "";
 
         Notification notification = builder
                 .setSmallIcon(R.drawable.ic_alarm_clock)
@@ -378,11 +379,11 @@ public class AlarmService extends Service {
         snoozeItem.hour = decision.nextScheduledHour;
         snoozeItem.minute = decision.nextScheduledMinute;
         snoozeItem.enabled = true;
-        String resolvedLabel = (overrideLabel != null && !overrideLabel.trim().isEmpty())
-                ? overrideLabel.trim()
-                : (source != null && source.label != null && !source.label.trim().isEmpty()
-                        ? source.label.trim()
-                        : "稍后提醒");
+        // 延后实例沿用原闹钟备注；无备注时留空，收尾序号（第 N 次 / 最后一次）由播报时动态生成
+        String resolvedLabel = normalizeSnoozeLabel(overrideLabel);
+        if (resolvedLabel.isEmpty()) {
+            resolvedLabel = normalizeSnoozeLabel(source != null ? source.label : null);
+        }
         snoozeItem.label = resolvedLabel;
         snoozeItem.repeatDays = 0;
 
@@ -400,6 +401,15 @@ public class AlarmService extends Service {
 
         AlarmStorage.updateAlarm(this, snoozeItem);
         AlarmScheduler.scheduleAlarm(this, snoozeItem);
+    }
+
+    /**
+     * 归一化延后实例备注：过滤空值与旧版占位「稍后提醒」，避免收尾文案重复
+     */
+    private static String normalizeSnoozeLabel(String raw) {
+        if (raw == null) return "";
+        String trimmed = raw.trim();
+        return TTSPreviewHelper.LEGACY_SNOOZE_LABEL.equals(trimmed) ? "" : trimmed;
     }
 
     private long generateUniqueSnoozeId() {
@@ -485,13 +495,6 @@ public class AlarmService extends Service {
         stopAudioEngine();
         ensureAlarmVolume();
         requestAlarmAudioFocus();
-        if (alarmLabel != null && !alarmLabel.trim().isEmpty()) {
-            effectiveSpokenLabel = alarmLabel.trim();
-        } else if (GirlfriendPhrases.isGirlfriendEdition()) {
-            effectiveSpokenLabel = GirlfriendPhrases.pickRandomEntry().text;
-        } else {
-            effectiveSpokenLabel = "";
-        }
         voiceSpeaker.prepareCustomRemarkAsync(effectiveSpokenLabel);
 
         if (vibrator != null) {

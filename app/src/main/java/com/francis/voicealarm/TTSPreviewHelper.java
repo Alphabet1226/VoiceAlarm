@@ -10,6 +10,9 @@ import android.widget.Toast;
  */
 public class TTSPreviewHelper {
 
+    /** 旧版本延后实例写入的占位备注：仅用于识别并静默，不再作为播报内容 */
+    public static final String LEGACY_SNOOZE_LABEL = "稍后提醒";
+
     private static TTSPreviewHelper sInstance;
     private final Context appContext;
     private final BuiltinVoiceSpeaker voiceSpeaker;
@@ -72,6 +75,64 @@ public class TTSPreviewHelper {
         }
 
         return sb.toString();
+    }
+
+    /**
+     * 解析本次响铃的语音收尾文案（唯一事实来源，通知栏与服务播报共用）
+     * 1. 延后实例：收尾改为「第二次」「最后一次」这类序号，替代过去永远重复的「稍后提醒」；
+     * 2. 普通闹钟：沿用用户备注，无备注时回落到女友版俏皮话或空文案（由内置切片兜底）。
+     */
+    public static String resolveSpokenLabel(Context context, AlarmItem item, long nowMillis) {
+        String base = (item != null && item.label != null) ? item.label.trim() : "";
+        if (LEGACY_SNOOZE_LABEL.equals(base)) {
+            // 旧版延后实例的占位备注不再重复播报，避免与序号收尾撞车
+            base = "";
+        }
+        String ordinal = buildSnoozeOrdinal(context, item, nowMillis);
+        if (ordinal != null) {
+            return base.isEmpty() ? ordinal : base + "，" + ordinal;
+        }
+        if (!base.isEmpty()) {
+            return base;
+        }
+        return GirlfriendPhrases.isGirlfriendEdition() ? GirlfriendPhrases.pickRandomEntry().text : "";
+    }
+
+    /**
+     * 延后实例的序号收尾：第 N 次（含首次响铃计数）；已无延后机会时播报「最后一次」。
+     * 非延后实例返回 null，交由普通备注逻辑处理。
+     */
+    public static String buildSnoozeOrdinal(Context context, AlarmItem item, long nowMillis) {
+        if (item == null || !item.isSnoozeInstance) {
+            return null;
+        }
+        SnoozePolicy.SnoozeDecision decision = SnoozePolicy.evaluate(context, item, nowMillis);
+        if (decision == null || !decision.allowed) {
+            return "最后一次";
+        }
+        return "第" + chineseNumber(Math.max(1, item.snoozeCountUsed) + 1) + "次";
+    }
+
+    /**
+     * 阿拉伯数字转中文读法（覆盖延后次数上限 20 次以内的全部取值），保证语音合成念得自然
+     */
+    private static String chineseNumber(int n) {
+        final String[] digits = {"零", "一", "二", "三", "四", "五", "六", "七", "八", "九"};
+        if (n >= 0 && n < 10) {
+            return digits[n];
+        }
+        if (n == 10) {
+            return "十";
+        }
+        if (n < 20) {
+            return "十" + digits[n - 10];
+        }
+        if (n < 100) {
+            int tens = n / 10;
+            int ones = n % 10;
+            return digits[tens] + "十" + (ones == 0 ? "" : digits[ones]);
+        }
+        return String.valueOf(n);
     }
 
     /**
