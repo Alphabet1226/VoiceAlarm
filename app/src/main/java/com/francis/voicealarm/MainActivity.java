@@ -543,8 +543,9 @@ public class MainActivity extends Activity {
         tvBadge.setPadding(dp(10), dp(3), dp(10), dp(3));
         descRow.addView(tvBadge);
 
-        // 语音备注
-        if (alarm.label != null && !alarm.label.isEmpty()) {
+        // 语音备注（旧版延后占位「稍后提醒」不再展示，其信息已由「延后第 N 次」胶囊承载）
+        if (alarm.label != null && !alarm.label.isEmpty()
+                && !TTSPreviewHelper.LEGACY_SNOOZE_LABEL.equals(alarm.label.trim())) {
             final TextView tvLabel = new TextView(this);
             tvLabel.setText(" · " + alarm.label);
             tvLabel.setTextSize(13);
